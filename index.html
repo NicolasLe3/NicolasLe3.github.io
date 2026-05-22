@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Kilométrage Plein</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;500;600&display=swap');
+
+  :root {
+    --bg: #0a0c10;
+    --panel: #111520;
+    --border: #1e2840;
+    --accent: #e8a020;
+    --accent2: #f0c060;
+    --red: #e83030;
+    --red-glow: rgba(232,48,48,0.35);
+    --green: #30d060;
+    --text: #c8d8f0;
+    --muted: #4a5870;
+    --glow: rgba(232,160,32,0.3);
+  }
+
+  * { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
+
+  body {
+    font-family:'Rajdhani',sans-serif; background:var(--bg); color:var(--text);
+    min-height:100vh; display:flex; flex-direction:column; align-items:center;
+    padding:0 0 40px; overflow-x:hidden;
+  }
+  body::before {
+    content:''; position:fixed; inset:0;
+    background-image:
+      linear-gradient(rgba(30,40,64,0.4) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(30,40,64,0.4) 1px, transparent 1px);
+    background-size:40px 40px; pointer-events:none; z-index:0;
+  }
+  .app { position:relative; z-index:1; width:100%; max-width:420px; padding:0 16px; }
+
+  /* Header */
+  header { text-align:center; padding:32px 0 24px; }
+  .logo-icon {
+    font-size:52px; margin-bottom:8px; display:block;
+    filter:drop-shadow(0 0 16px var(--accent));
+    animation:float 3s ease-in-out infinite;
+  }
+  @keyframes float { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-6px)} }
+  header h1 { font-family:'Orbitron',monospace; font-size:13px; font-weight:700; letter-spacing:4px; color:var(--accent); text-transform:uppercase; }
+  header p  { font-size:11px; letter-spacing:2px; color:var(--muted); margin-top:4px; text-transform:uppercase; }
+  .status-dot { display:inline-block; width:6px; height:6px; border-radius:50%; background:var(--green); margin-right:6px; animation:pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+  /* ══ HERO — PROCHAIN PLEIN ══ */
+  .hero-panel {
+    background:#0f0808; border:2px solid var(--red); border-radius:20px;
+    padding:28px 24px 22px; margin-bottom:14px; position:relative; overflow:hidden;
+    box-shadow:0 0 40px var(--red-glow), inset 0 0 30px rgba(232,48,48,0.05);
+  }
+  .hero-panel::before {
+    content:''; position:absolute; top:0; left:0; right:0; height:3px;
+    background:linear-gradient(90deg, transparent, var(--red), transparent);
+  }
+  .hero-panel::after {
+    content:''; position:absolute; inset:0;
+    background:radial-gradient(ellipse at 50% 0%, rgba(232,48,48,0.08) 0%, transparent 70%);
+    pointer-events:none;
+  }
+  .hero-label { font-size:11px; letter-spacing:4px; color:#e87070; text-transform:uppercase; text-align:center; margin-bottom:10px; }
+
+  .hero-km-wrap { display:flex; align-items:baseline; justify-content:center; gap:8px; margin-bottom:10px; }
+  .hero-km-value {
+    font-family:'Orbitron',monospace; font-size:72px; font-weight:900;
+    color:var(--red); letter-spacing:-3px; line-height:1;
+    text-shadow:0 0 30px var(--red-glow), 0 0 60px rgba(232,48,48,0.2);
+    transition:all 0.4s ease;
+  }
+  .hero-km-unit { font-family:'Orbitron',monospace; font-size:20px; font-weight:700; color:#e87070; margin-bottom:6px; }
+  .hero-empty   { font-family:'Orbitron',monospace; font-size:48px; font-weight:900; color:#3a1515; letter-spacing:4px; text-align:center; }
+  .hero-sub     { text-align:center; font-size:12px; letter-spacing:2px; text-transform:uppercase; margin-top:4px; color:#4a8070; }
+  .hero-sub.warn { color:var(--red); }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.4} }
+  .blink { animation:blink 1s ease-in-out infinite; }
+
+  /* Progress dans hero */
+  .hero-progress-row { display:flex; justify-content:space-between; align-items:center; margin-top:14px; margin-bottom:6px; }
+  .hero-progress-label { font-size:10px; letter-spacing:2px; color:var(--muted); text-transform:uppercase; }
+  .hero-progress-pct   { font-family:'Orbitron',monospace; font-size:12px; font-weight:700; color:var(--red); }
+  .hero-bar-bg { background:#1a0808; border-radius:99px; height:8px; overflow:hidden; border:1px solid #3a1515; }
+  .hero-bar-fill {
+    height:100%; border-radius:99px;
+    background:linear-gradient(90deg, var(--green), var(--accent), var(--red));
+    background-size:300% 100%; transition:width 0.5s ease;
+  }
+  .hero-km-row { display:flex; justify-content:space-between; margin-top:6px; font-size:11px; color:var(--muted); font-family:'Orbitron',monospace; }
+
+  /* Panels */
+  .panel {
+    background:var(--panel); border:1px solid var(--border);
+    border-radius:16px; padding:22px 20px; margin-bottom:14px;
+    position:relative; overflow:hidden;
+  }
+  .panel::before {
+    content:''; position:absolute; top:0; left:0; right:0; height:2px;
+    background:linear-gradient(90deg, transparent, var(--accent), transparent);
+  }
+  .panel-label { font-size:10px; letter-spacing:3px; color:var(--muted); text-transform:uppercase; margin-bottom:12px; }
+
+  /* KM actuel */
+  .km-display { display:flex; align-items:baseline; gap:6px; }
+  .km-value { font-family:'Orbitron',monospace; font-size:44px; font-weight:900; color:#fff; letter-spacing:-2px; line-height:1; transition:all 0.3s; }
+  .km-unit  { font-family:'Orbitron',monospace; font-size:16px; color:var(--accent); font-weight:700; }
+
+  /* Inputs */
+  .edit-row { display:flex; gap:8px; margin-top:16px; }
+  .km-input {
+    flex:1; background:#0d1018; border:1px solid var(--border); border-radius:10px;
+    color:var(--text); font-family:'Orbitron',monospace; font-size:18px;
+    padding:12px 14px; outline:none; transition:border-color 0.2s;
+  }
+  .km-input:focus { border-color:var(--accent); box-shadow:0 0 0 3px var(--glow); }
+  .km-input.error { border-color:var(--red)!important; }
+
+  .btn-set {
+    background:var(--accent); border:none; border-radius:10px; color:#000;
+    font-family:'Orbitron',monospace; font-size:11px; font-weight:700;
+    letter-spacing:1px; padding:12px 16px; cursor:pointer; transition:all 0.15s; white-space:nowrap;
+  }
+  .btn-set:active { transform:scale(0.96); background:var(--accent2); }
+
+  /* Bouton caméra */
+  .btn-camera {
+    width:100%; background:#0d1018; border:1px dashed var(--green);
+    border-radius:10px; color:var(--green); font-family:'Orbitron',monospace;
+    font-size:11px; font-weight:700; letter-spacing:2px; padding:12px;
+    cursor:pointer; margin-top:10px; transition:all 0.2s;
+    display:flex; align-items:center; justify-content:center; gap:8px;
+  }
+  .btn-camera:active { background:rgba(48,208,96,0.1); }
+
+  /* Bouton micro */
+  .btn-mic {
+    width:100%; background:#0d1018; border:1px dashed #a040e0;
+    border-radius:10px; color:#a040e0; font-family:'Orbitron',monospace;
+    font-size:11px; font-weight:700; letter-spacing:2px; padding:12px;
+    cursor:pointer; margin-top:10px; transition:all 0.2s;
+    display:flex; align-items:center; justify-content:center; gap:8px;
+  }
+  .btn-mic:active { background:rgba(160,64,224,0.1); }
+  .btn-mic.listening {
+    border-color:#e03060; color:#e03060;
+    background:rgba(224,48,96,0.1);
+    animation:micpulse 1s ease-in-out infinite;
+  }
+  @keyframes micpulse { 0%,100%{box-shadow:0 0 0 0 rgba(224,48,96,0.4)} 50%{box-shadow:0 0 0 8px rgba(224,48,96,0)} }
+
+  /* Intervalle */
+  .interval-row {
+    display:flex; align-items:center; gap:10px; margin-top:14px;
+    padding:12px 14px; background:#0d1018; border:1px solid var(--border); border-radius:10px;
+  }
+  .interval-label-wrap { flex:1; }
+  .interval-label    { font-size:11px; letter-spacing:2px; color:var(--muted); text-transform:uppercase; }
+  .interval-sublabel { font-size:10px; color:#334; margin-top:2px; }
+  .interval-controls { display:flex; align-items:center; gap:6px; }
+  .btn-iv {
+    background:var(--border); border:none; border-radius:8px; color:var(--text);
+    font-family:'Orbitron',monospace; font-size:18px; font-weight:700;
+    width:36px; height:36px; cursor:pointer; transition:all 0.15s;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .btn-iv:active { background:var(--accent); color:#000; transform:scale(0.92); }
+  .interval-input {
+    background:transparent; border:none; border-bottom:2px solid var(--accent);
+    color:var(--accent); font-family:'Orbitron',monospace; font-size:20px;
+    font-weight:900; width:60px; text-align:center; outline:none; padding:2px 0;
+  }
+
+  /* Historique */
+  .history-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; }
+  .section-title { font-size:10px; letter-spacing:3px; color:var(--muted); text-transform:uppercase; }
+  .btn-clear {
+    background:none; border:1px solid var(--border); border-radius:6px;
+    color:var(--muted); font-family:'Rajdhani',sans-serif; font-size:11px;
+    letter-spacing:1px; padding:4px 10px; cursor:pointer;
+  }
+  .btn-clear:active { border-color:var(--red); color:var(--red); }
+  .history-empty { text-align:center; color:var(--muted); font-size:13px; padding:20px 0; }
+  .history-item {
+    display:flex; align-items:center; gap:12px; padding:12px 0;
+    border-bottom:1px solid var(--border); animation:slideIn 0.3s ease;
+  }
+  .history-item:last-child { border-bottom:none; }
+  @keyframes slideIn { from{opacity:0;transform:translateX(-10px)} to{opacity:1;transform:translateX(0)} }
+  .history-dot { width:8px; height:8px; border-radius:50%; background:var(--accent); flex-shrink:0; box-shadow:0 0 6px var(--glow); }
+  .history-info { flex:1; min-width:0; }
+  .history-km   { font-family:'Orbitron',monospace; font-size:15px; font-weight:700; color:var(--text); }
+  .history-date { font-size:11px; color:var(--muted); margin-top:2px; }
+  .history-badge {
+    font-family:'Orbitron',monospace; font-size:10px; color:var(--accent);
+    background:rgba(232,160,32,0.1); border:1px solid rgba(232,160,32,0.3);
+    border-radius:6px; padding:3px 8px; white-space:nowrap; flex-shrink:0;
+  }
+
+  /* Caméra */
+  .camera-modal { display:none; position:fixed; inset:0; background:#000; z-index:100; flex-direction:column; align-items:center; justify-content:center; }
+  .camera-modal.open { display:flex; }
+  .camera-header { position:absolute; top:0; left:0; right:0; padding:16px; background:rgba(0,0,0,0.7); display:flex; align-items:center; justify-content:space-between; z-index:2; }
+  .camera-title { font-family:'Orbitron',monospace; font-size:11px; letter-spacing:3px; color:var(--accent); }
+  .btn-close-cam { background:none; border:1px solid #555; border-radius:8px; color:#fff; font-size:16px; padding:6px 12px; cursor:pointer; }
+  #videoEl { width:100%; height:100%; object-fit:cover; }
+  .viewfinder { position:absolute; inset:0; z-index:1; display:flex; align-items:center; justify-content:center; }
+  .viewfinder-box { width:80%; max-width:340px; height:100px; border:2px solid var(--accent); border-radius:8px; box-shadow:0 0 0 9999px rgba(0,0,0,0.55); position:relative; }
+  .viewfinder-box::before,.viewfinder-box::after { content:''; position:absolute; width:20px; height:20px; border-color:var(--green); border-style:solid; }
+  .viewfinder-box::before { top:-2px; left:-2px; border-width:3px 0 0 3px; border-radius:4px 0 0 0; }
+  .viewfinder-box::after  { bottom:-2px; right:-2px; border-width:0 3px 3px 0; border-radius:0 0 4px 0; }
+  .viewfinder-label { position:absolute; bottom:-30px; left:0; right:0; text-align:center; font-family:'Orbitron',monospace; font-size:10px; letter-spacing:2px; color:var(--accent); }
+  .scan-line { position:absolute; left:0; right:0; height:2px; background:linear-gradient(90deg, transparent, var(--green), transparent); animation:scan 2s linear infinite; opacity:0.8; }
+  @keyframes scan { 0%{top:0} 100%{top:100%} }
+  .camera-footer { position:absolute; bottom:0; left:0; right:0; padding:24px; background:rgba(0,0,0,0.7); display:flex; align-items:center; justify-content:center; z-index:2; }
+  .btn-capture { width:70px; height:70px; border-radius:50%; background:var(--accent); border:4px solid #fff; cursor:pointer; transition:all 0.15s; font-size:28px; display:flex; align-items:center; justify-content:center; }
+  .btn-capture:active { transform:scale(0.92); }
+
+  /* OCR */
+  .ocr-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.92); z-index:200; flex-direction:column; align-items:center; justify-content:center; padding:24px; }
+  .ocr-overlay.open { display:flex; }
+  .ocr-preview { width:100%; max-width:340px; border-radius:8px; border:2px solid var(--accent); margin-bottom:20px; }
+  .ocr-status { font-family:'Orbitron',monospace; font-size:12px; letter-spacing:2px; color:var(--accent); margin-bottom:12px; text-align:center; }
+  .ocr-progress-bar { width:100%; max-width:340px; height:4px; background:var(--border); border-radius:99px; margin-bottom:16px; overflow:hidden; }
+  .ocr-progress-fill { height:100%; background:var(--accent); border-radius:99px; width:0%; transition:width 0.3s; }
+  .spinner { width:32px; height:32px; border:3px solid var(--border); border-top-color:var(--accent); border-radius:50%; animation:spin 0.8s linear infinite; margin:0 auto 12px; }
+  @keyframes spin { to{transform:rotate(360deg)} }
+  .ocr-result-label { font-size:10px; letter-spacing:3px; color:var(--muted); text-transform:uppercase; margin-bottom:8px; }
+  .ocr-result-val { font-family:'Orbitron',monospace; font-size:42px; font-weight:900; color:var(--green); letter-spacing:-1px; text-align:center; margin-bottom:6px; }
+  .ocr-result-km { font-family:'Orbitron',monospace; font-size:14px; color:var(--muted); text-align:center; margin-bottom:16px; }
+  .ocr-correct-row { display:flex; gap:8px; width:100%; max-width:340px; margin-bottom:14px; }
+  .ocr-correct-input { flex:1; background:#0d1018; border:1px solid var(--border); border-radius:10px; color:var(--text); font-family:'Orbitron',monospace; font-size:18px; padding:12px 14px; outline:none; text-align:center; }
+  .ocr-correct-input:focus { border-color:var(--accent); }
+  .ocr-actions { display:flex; gap:10px; width:100%; max-width:340px; }
+  .btn-ocr-ok    { flex:1; background:var(--green); border:none; border-radius:10px; color:#000; font-family:'Orbitron',monospace; font-size:12px; font-weight:900; letter-spacing:2px; padding:14px; cursor:pointer; }
+  .btn-ocr-retry { flex:1; background:#0d1018; border:1px solid var(--border); border-radius:10px; color:var(--muted); font-family:'Orbitron',monospace; font-size:12px; letter-spacing:1px; padding:14px; cursor:pointer; }
+
+  #captureCanvas { display:none; }
+
+  .toast {
+    position:fixed; top:20px; left:50%; transform:translateX(-50%) translateY(-80px);
+    background:var(--green); color:#000; font-family:'Orbitron',monospace; font-size:11px;
+    font-weight:700; letter-spacing:2px; padding:12px 24px; border-radius:99px;
+    z-index:1000; transition:transform 0.3s cubic-bezier(0.34,1.56,0.64,1); white-space:nowrap;
+  }
+  .toast.show { transform:translateX(-50%) translateY(0); }
+  @keyframes flash { 0%{opacity:1} 50%{opacity:0.4} 100%{opacity:1} }
+  .flash { animation:flash 0.35s ease; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header>
+    <span class="logo-icon">⛽</span>
+    <h1>Kilométrage Plein</h1>
+    <p><span class="status-dot"></span>Suivi de carburant</p>
+  </header>
+
+  <!-- HERO : PROCHAIN PLEIN -->
+  <div class="hero-panel">
+    <div class="hero-label">🎯 Prochain plein à</div>
+    <div class="hero-km-wrap" id="heroKmWrap">
+      <div class="hero-empty">— — —</div>
+    </div>
+    <div class="hero-sub" id="heroSub">Saisissez votre kilométrage ci-dessous</div>
+    <div id="heroProgressBlock" style="display:none">
+      <div class="hero-progress-row">
+        <div class="hero-progress-label">Distance parcourue</div>
+        <div class="hero-progress-pct" id="progressPct">0%</div>
+      </div>
+      <div class="hero-bar-bg">
+        <div class="hero-bar-fill" id="progressFill" style="width:0%"></div>
+      </div>
+      <div class="hero-km-row">
+        <span id="progressDone">0 km</span>
+        <span id="progressLeft">— km restants</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Kilométrage actuel -->
+  <div class="panel">
+    <div class="panel-label">📍 Kilométrage actuel</div>
+    <div class="km-display">
+      <div class="km-value" id="currentKm">0</div>
+      <div class="km-unit">km</div>
+    </div>
+    <div class="edit-row">
+      <input class="km-input" type="number" id="kmInput" placeholder="Ex : 45 230" inputmode="numeric">
+      <button class="btn-set" onclick="setKm()">✓ Définir</button>
+    </div>
+    <button class="btn-camera" onclick="openCamera()">
+      📷 Lire le compteur avec la caméra
+    </button>
+    <button class="btn-mic" id="btnMic" onclick="toggleVoice()">
+      🎙️ Dicter le kilométrage
+    </button>
+    <div class="interval-row">
+      <div class="interval-label-wrap">
+        <div class="interval-label">Intervalle plein</div>
+        <div class="interval-sublabel">km entre chaque plein</div>
+      </div>
+      <div class="interval-controls">
+        <button class="btn-iv" onclick="changeInterval(-10)">−</button>
+        <input class="interval-input" type="number" id="intervalInput" inputmode="numeric" value="150" min="10" max="9999">
+        <button class="btn-iv" onclick="changeInterval(+10)">+</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Historique -->
+  <div class="panel">
+    <div class="history-header">
+      <div class="section-title">🕐 Historique des pleins</div>
+      <button class="btn-clear" onclick="clearHistory()">Effacer</button>
+    </div>
+    <div id="historyList">
+      <div class="history-empty">Aucun plein enregistré</div>
+    </div>
+  </div>
+
+</div>
+
+<!-- CAMÉRA -->
+<div class="camera-modal" id="cameraModal">
+  <div class="camera-header">
+    <span class="camera-title">📷 VISER LE COMPTEUR</span>
+    <button class="btn-close-cam" onclick="closeCamera()">✕</button>
+  </div>
+  <video id="videoEl" autoplay playsinline muted></video>
+  <div class="viewfinder">
+    <div class="viewfinder-box">
+      <div class="scan-line"></div>
+      <div class="viewfinder-label">Centrez les chiffres ici</div>
+    </div>
+  </div>
+  <div class="camera-footer">
+    <button class="btn-capture" onclick="capturePhoto()">📸</button>
+  </div>
+</div>
+
+<!-- OCR -->
+<div class="ocr-overlay" id="ocrOverlay">
+  <div class="ocr-status" id="ocrStatus">Analyse en cours...</div>
+  <div class="ocr-progress-bar"><div class="ocr-progress-fill" id="ocrProgressFill"></div></div>
+  <img id="ocrPreview" class="ocr-preview" alt="">
+  <div id="ocrSpinner" class="spinner"></div>
+  <div id="ocrResultBlock" style="display:none; width:100%; max-width:340px; text-align:center;">
+    <div class="ocr-result-label">Kilométrage détecté</div>
+    <div class="ocr-result-val" id="ocrResultVal">—</div>
+    <div class="ocr-result-km">km</div>
+    <div class="ocr-result-label" style="margin-top:10px">Corriger si nécessaire</div>
+    <div class="ocr-correct-row">
+      <input class="ocr-correct-input" type="number" id="ocrCorrectInput" inputmode="numeric" placeholder="Kilométrage">
+    </div>
+    <div class="ocr-actions">
+      <button class="btn-ocr-ok" onclick="validateOcr()">✓ Utiliser</button>
+      <button class="btn-ocr-retry" onclick="retryOcr()">↺ Réessayer</button>
+    </div>
+  </div>
+</div>
+
+<canvas id="captureCanvas"></canvas>
+<div class="toast" id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<script>
+// ═══════════════════════════════
+//  ÉTAT & STOCKAGE
+// ═══════════════════════════════
+let state = { currentKm:0, nextKm:null, interval:150, history:[] };
+let videoStream = null;
+
+function loadState() {
+  try { const r = localStorage.getItem('fuelApp'); if (r) state = Object.assign(state, JSON.parse(r)); } catch(e) {}
+}
+function saveState() {
+  try { localStorage.setItem('fuelApp', JSON.stringify(state)); } catch(e) {}
+}
+
+// ═══════════════════════════════
+//  RENDU
+// ═══════════════════════════════
+function fmt(n) { return Math.round(n).toLocaleString('fr-FR'); }
+
+function render() {
+  const iv = state.interval || 150;
+
+  // Kilométrage actuel
+  document.getElementById('currentKm').textContent = fmt(state.currentKm);
+  document.getElementById('intervalInput').value   = iv;
+
+  // Hero : prochain plein
+  const wrap  = document.getElementById('heroKmWrap');
+  const sub   = document.getElementById('heroSub');
+  const block = document.getElementById('heroProgressBlock');
+
+  if (state.nextKm !== null && state.nextKm > 0) {
+    // Grand chiffre rouge
+    wrap.innerHTML = '<div class="hero-km-value">' + fmt(state.nextKm) + '</div><div class="hero-km-unit">km</div>';
+
+    const left = Math.max(0, state.nextKm - state.currentKm);
+    const done = Math.max(0, iv - left);
+    const pct  = Math.min(100, Math.round((done / iv) * 100));
+
+    document.getElementById('progressPct').textContent  = pct + '%';
+    document.getElementById('progressFill').style.width = pct + '%';
+    document.getElementById('progressFill').style.backgroundPosition = pct + '% 50%';
+    document.getElementById('progressDone').textContent = fmt(done) + ' km parcourus';
+    document.getElementById('progressLeft').textContent = fmt(left) + ' km restants';
+    block.style.display = 'block';
+
+    if (left <= 0) {
+      sub.textContent = '⚠️ FAITES LE PLEIN MAINTENANT !';
+      sub.className   = 'hero-sub warn blink';
+    } else {
+      sub.textContent = 'Plus que ' + fmt(left) + ' km';
+      sub.className   = 'hero-sub';
+    }
+  } else {
+    wrap.innerHTML  = '<div class="hero-empty">— — —</div>';
+    sub.textContent = 'Saisissez votre kilométrage ci-dessous';
+    sub.className   = 'hero-sub';
+    block.style.display = 'none';
+  }
+
+  renderHistory();
+}
+
+function renderHistory() {
+  const list = document.getElementById('historyList');
+  if (!state.history.length) { list.innerHTML = '<div class="history-empty">Aucun plein enregistré</div>'; return; }
+  list.innerHTML = [...state.history].reverse().map(e =>
+    '<div class="history-item"><div class="history-dot"></div>' +
+    '<div class="history-info"><div class="history-km">' + fmt(e.km) + ' km</div>' +
+    '<div class="history-date">' + e.date + '</div></div>' +
+    '<div class="history-badge">+' + (e.interval ?? state.interval) + ' km</div></div>'
+  ).join('');
+}
+
+// ═══════════════════════════════
+//  ACTIONS
+// ═══════════════════════════════
+function flash(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.classList.remove('flash'); void el.offsetWidth;
+  el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 400);
+}
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2800);
+}
+
+function setKm() {
+  const input = document.getElementById('kmInput');
+  const val   = parseInt(input.value);
+  if (isNaN(val) || val < 0) {
+    input.classList.add('error');
+    setTimeout(() => input.classList.remove('error'), 900);
+    return;
+  }
+  const iv = state.interval || 150;
+  state.currentKm = val;
+  state.nextKm    = val + iv;   // ← calcul automatique du prochain plein
+
+  const d = new Date().toLocaleDateString('fr-FR', { day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' });
+  state.history.push({ km: val, next: state.nextKm, date: d, interval: iv });
+
+  input.value = '';
+  saveState();
+  render();
+  flash('currentKm');
+  showToast('✓ Prochain plein : ' + fmt(state.nextKm) + ' km');
+}
+
+function changeInterval(delta) {
+  state.interval = Math.max(10, Math.min(9999, (state.interval || 150) + delta));
+  document.getElementById('intervalInput').value = state.interval;
+  saveState(); render();
+}
+function applyInterval() {
+  const val = parseInt(document.getElementById('intervalInput').value);
+  if (isNaN(val) || val < 10) { document.getElementById('intervalInput').value = state.interval; return; }
+  state.interval = Math.min(9999, val); saveState(); render();
+}
+function clearHistory() {
+  if (!state.history.length) return;
+  if (confirm('Effacer tout l\'historique ?')) { state.history = []; saveState(); renderHistory(); }
+}
+
+// ═══════════════════════════════
+//  CAMÉRA & OCR
+// ═══════════════════════════════
+async function openCamera() {
+  document.getElementById('cameraModal').classList.add('open');
+  try {
+    videoStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode:'environment', width:{ideal:1920}, height:{ideal:1080} }
+    });
+    document.getElementById('videoEl').srcObject = videoStream;
+  } catch(e) { closeCamera(); showToast('❌ Caméra non accessible'); }
+}
+function closeCamera() {
+  document.getElementById('cameraModal').classList.remove('open');
+  if (videoStream) { videoStream.getTracks().forEach(t => t.stop()); videoStream = null; }
+}
+function capturePhoto() {
+  const video  = document.getElementById('videoEl');
+  const canvas = document.getElementById('captureCanvas');
+  canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(video, 0, 0);
+  const cropY = canvas.height*0.35, cropH = canvas.height*0.30;
+  const cropX = canvas.width*0.10,  cropW = canvas.width*0.80;
+  const cc = document.createElement('canvas');
+  cc.width = cropW; cc.height = cropH;
+  const cctx = cc.getContext('2d');
+  cctx.filter = 'contrast(2) brightness(1.2) grayscale(1)';
+  cctx.drawImage(canvas, cropX, cropY, cropW, cropH, 0, 0, cropW, cropH);
+  closeCamera(); runOCR(cc.toDataURL('image/png'));
+}
+async function runOCR(imageData) {
+  const overlay = document.getElementById('ocrOverlay');
+  const status  = document.getElementById('ocrStatus');
+  const pFill   = document.getElementById('ocrProgressFill');
+  const spinner = document.getElementById('ocrSpinner');
+  const block   = document.getElementById('ocrResultBlock');
+  document.getElementById('ocrPreview').src = imageData;
+  overlay.classList.add('open');
+  spinner.style.display = 'block'; block.style.display = 'none';
+  status.textContent = 'Analyse en cours...'; pFill.style.width = '0%';
+  try {
+    const result = await Tesseract.recognize(imageData, 'eng', {
+      logger: m => {
+        if (m.status === 'recognizing text') { pFill.style.width = Math.round(m.progress*100)+'%'; status.textContent = 'Analyse : '+Math.round(m.progress*100)+'%'; }
+        else if (m.status === 'loading tesseract core') { status.textContent = 'Chargement...'; pFill.style.width = '20%'; }
+        else if (m.status === 'initializing tesseract')  { status.textContent = 'Initialisation...'; pFill.style.width = '40%'; }
+      }
+    });
+    const numbers = (result.data.text.match(/\d[\d\s]{2,8}/g) || []);
+    let bestKm = null;
+    for (const n of numbers) {
+      const v = parseInt(n.replace(/\s/g,''));
+      if (!isNaN(v) && v > 100 && v < 999999) { if (bestKm === null || v > bestKm) bestKm = v; }
+    }
+    spinner.style.display = 'none'; block.style.display = 'block'; pFill.style.width = '100%';
+    if (bestKm !== null) {
+      status.textContent = '✓ Lecture réussie !';
+      document.getElementById('ocrResultVal').textContent = fmt(bestKm);
+      document.getElementById('ocrCorrectInput').value = bestKm;
+    } else {
+      status.textContent = '⚠️ Pas de chiffres détectés';
+      document.getElementById('ocrResultVal').textContent = '—';
+      document.getElementById('ocrCorrectInput').value = '';
+    }
+  } catch(e) {
+    spinner.style.display = 'none'; block.style.display = 'block';
+    status.textContent = '❌ Erreur — Saisissez manuellement';
+    document.getElementById('ocrResultVal').textContent = '—';
+  }
+}
+function validateOcr() {
+  const val = parseInt(document.getElementById('ocrCorrectInput').value);
+  if (isNaN(val) || val < 0) { showToast('❌ Valeur invalide'); return; }
+  document.getElementById('kmInput').value = val;
+  document.getElementById('ocrOverlay').classList.remove('open');
+  setKm();
+}
+function retryOcr() {
+  document.getElementById('ocrOverlay').classList.remove('open');
+  openCamera();
+}
+
+// ═══════════════════════════════
+//  RECONNAISSANCE VOCALE
+// ═══════════════════════════════
+let recognition = null;
+let isListening  = false;
+
+function toggleVoice() {
+  if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+    showToast('❌ Reconnaissance vocale non supportée');
+    return;
+  }
+  if (isListening) {
+    stopVoice();
+  } else {
+    startVoice();
+  }
+}
+
+function startVoice() {
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  recognition = new SpeechRecognition();
+  recognition.lang = 'fr-FR';
+  recognition.continuous = false;
+  recognition.interimResults = false;
+
+  const btn = document.getElementById('btnMic');
+  btn.classList.add('listening');
+  btn.innerHTML = '🔴 Écoute en cours... (appuyez pour arrêter)';
+  isListening = true;
+
+  recognition.onresult = (event) => {
+    const transcript = event.results[0][0].transcript;
+    // Extraire les chiffres du texte reconnu
+    const cleaned = transcript.replace(/\s/g, '').replace(/[^\d]/g, '');
+    const val = parseInt(cleaned);
+    if (!isNaN(val) && val > 0) {
+      document.getElementById('kmInput').value = val;
+      showToast('🎙️ Reconnu : ' + fmt(val) + ' km');
+    } else {
+      showToast('❌ Non reconnu : "' + transcript + '"');
+    }
+    stopVoice();
+  };
+
+  recognition.onerror = (e) => {
+    if (e.error !== 'aborted') showToast('❌ Erreur micro : ' + e.error);
+    stopVoice();
+  };
+
+  recognition.onend = () => { stopVoice(); };
+
+  recognition.start();
+}
+
+function stopVoice() {
+  isListening = false;
+  const btn = document.getElementById('btnMic');
+  btn.classList.remove('listening');
+  btn.innerHTML = '🎙️ Dicter le kilométrage';
+  if (recognition) { try { recognition.stop(); } catch(e) {} recognition = null; }
+}
+
+// Listeners
+document.getElementById('kmInput').addEventListener('keydown', e => { if (e.key==='Enter') setKm(); });
+document.getElementById('intervalInput').addEventListener('change', applyInterval);
+document.getElementById('intervalInput').addEventListener('keydown', e => { if (e.key==='Enter') { applyInterval(); e.target.blur(); } });
+document.getElementById('ocrCorrectInput').addEventListener('keydown', e => { if (e.key==='Enter') validateOcr(); });
+
+loadState();
+render();
+</script>
+</body>
+</html>
